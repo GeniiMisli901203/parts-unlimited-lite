@@ -44,3 +44,25 @@ jobs:
           path: dist/
           retention-days: 7
           if-no-files-found: error
+
+  # Второй job показывает, как забрать артефакт первого: в Azure это была
+  # пара задач «Publish build artifacts» / «Download build artifacts».
+  verify-artifact:
+    name: Проверка артефакта
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать артефакт
+        uses: actions/download-artifact@v4
+        with:
+          name: app-drop
+          path: downloaded
+
+      - name: Показать содержимое
+        run: ls -R downloaded
+
+      - name: Запустить артефакт и проверить /health
+        run: |
+          node downloaded/src/server.js &
+          sleep 1
+          curl -fsS http://localhost:3000/health

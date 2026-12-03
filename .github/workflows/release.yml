@@ -78,6 +78,9 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
     steps:
+      - name: Войти в GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
       - name: Скачать образ
         run: docker pull "$IMAGE"
 
