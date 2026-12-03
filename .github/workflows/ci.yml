@@ -1,0 +1,46 @@
+name: CI
+
+# Лабораторная 4.1: непрерывная интеграция.
+# Запускается на каждый пуш в main, на pull request и вручную из вкладки Actions.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Сборка и тесты
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Установить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Установить зависимости
+        run: npm ci
+
+      - name: Прогнать тесты
+        run: npm test
+
+      - name: Собрать артефакт
+        run: npm run build
+
+      - name: Опубликовать артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-drop
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

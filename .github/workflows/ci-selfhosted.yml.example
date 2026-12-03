@@ -1,0 +1,46 @@
+# Пример: тот же CI, но на вашем self-hosted runner из лабораторной 4.0.
+# Чтобы включить, переименуйте файл в ci-selfhosted.yml (расширение .example GitHub игнорирует).
+# Перед запуском убедитесь, что runner в статусе Idle: Settings → Actions → Runners.
+#
+# Внимание: на публичном репозитории не запускайте self-hosted runner для pull request
+# из форков — чужой код получит доступ к вашей машине. В этом примере PR-триггер убран.
+
+name: CI (self-hosted)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Сборка на своём runner
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Показать окружение
+        run: |
+          node --version
+          npm --version
+          uname -a
+
+      - name: Установить зависимости
+        run: npm ci
+
+      - name: Прогнать тесты
+        run: npm test
+
+      - name: Собрать артефакт
+        run: npm run build
+
+      - name: Опубликовать артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-drop-selfhosted
+          path: dist/
+          retention-days: 7

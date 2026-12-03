@@ -1,0 +1,137 @@
+name: Release & Deploy
+
+# Лабораторная 4.2: CI/CD как код.
+# Тег вида v1.0.0 запускает сборку образа, публикацию в GHCR, smoke-тест и деплой.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  test:
+    name: Тесты
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+
+  publish:
+    name: Образ в GHCR
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.repo.outputs.name }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # GHCR требует имя образа в нижнем регистре, а github.repository его сохраняет.
+      - name: Привести имя репозитория к нижнему регистру
+        id: repo
+        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Включить Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Войти в GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Вычислить теги и метки
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.repo.outputs.name }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha
+            type=raw,value=latest
+
+      - name: Собрать и запушить образ
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  smoke:
+    name: Smoke-тест образа
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
+    steps:
+      - name: Скачать образ
+        run: docker pull "$IMAGE"
+
+      - name: Запустить контейнер и проверить /health
+        run: |
+          docker run -d --name smoke -p 3000:3000 "$IMAGE"
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/health; then
+              echo "smoke ok"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs smoke
+          exit 1
+
+      - name: Убрать контейнер
+        if: always()
+        run: docker rm -f smoke || true
+
+  deploy:
+    name: Деплой на self-hosted runner
+    needs: [publish, smoke]
+    # Метки runner'а из лабораторной 4.0. Без него job останется в очереди.
+    runs-on: [self-hosted, linux, x64]
+    environment: production
+    env:
+      IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
+      RELEASE_TAG: ${{ needs.publish.outputs.version }}
+      PORT: '3000'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Войти в GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Обновить образ и перезапустить сервис
+        run: |
+          docker compose pull app
+          docker compose up -d --no-build
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/health; then
+              echo "deploy ok"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      # Откат: запустите вручную предыдущий тег. Автоматический откат
+      # делается отдельным job'ом, здесь показан минимальный вариант.
+      - name: Подсказка про откат
+        if: failure()
+        run: |
+          echo "Откат выполняется предыдущим тегом:"
+          echo "IMAGE=ghcr.io/${{ needs.publish.outputs.image }}:<предыдущий-тег> docker compose up -d --no-build"
