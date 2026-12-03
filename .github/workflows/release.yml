@@ -75,16 +75,18 @@ jobs:
     name: Smoke-тест образа
     needs: publish
     runs-on: ubuntu-latest
-    env:
-      IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
     steps:
       - name: Войти в GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Скачать образ
+        env:
+          IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
         run: docker pull "$IMAGE"
 
       - name: Запустить контейнер и проверить /health
+        env:
+          IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
         run: |
           docker run -d --name smoke -p 3000:3000 "$IMAGE"
           for i in $(seq 1 20); do
@@ -107,10 +109,6 @@ jobs:
     # Метки runner'а из лабораторной 4.0. Без него job останется в очереди.
     runs-on: [self-hosted, linux, x64]
     environment: production
-    env:
-      IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
-      RELEASE_TAG: ${{ needs.publish.outputs.version }}
-      PORT: '3000'
     steps:
       - uses: actions/checkout@v4
 
@@ -118,6 +116,10 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Обновить образ и перезапустить сервис
+        env:
+          IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
+          RELEASE_TAG: ${{ needs.publish.outputs.version }}
+          PORT: '3000'
         run: |
           docker compose pull app
           docker compose up -d --no-build
