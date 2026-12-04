@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Показать окружение
-        shell: pwsh
+        shell: powershell
         run: |
           $PSVersionTable.PSVersion
           node --version
