@@ -2,7 +2,7 @@
 
 /** Каталог учебного магазина. Хранится в памяти: лаба про конвейер, а не про базу данных. */
 const products = [
-  { id: 1, name: 'Brake Pads Front', category: 'brakes', price: 89.99, stock: 12 },
+  { id: 1, name: 'Brake Pads Front', category: 'brakes', price: 84.99, stock: 12 },
   { id: 2, name: 'Brake Pads Rear', category: 'brakes', price: 79.99, stock: 8 },
   { id: 3, name: 'Oil Filter', category: 'filters', price: 12.5, stock: 30 },
   { id: 4, name: 'Air Filter', category: 'filters', price: 24.0, stock: 15 },
