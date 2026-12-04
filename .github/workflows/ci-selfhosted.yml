@@ -21,6 +21,9 @@ jobs:
   build:
     name: Сборка на своём runner
     runs-on: [self-hosted, windows, x64]
+    defaults:
+      run:
+        shell: powershell
     steps:
       - name: Получить код
         uses: actions/checkout@v4
