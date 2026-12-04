@@ -23,4 +23,13 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - run: npm ci
       - run: npm test
+      - name: Собрать артефакт
+        run: npm run build
+      - name: Опубликовать артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: starter-drop
+          path: dist/
+          retention-days: 7
+
 
