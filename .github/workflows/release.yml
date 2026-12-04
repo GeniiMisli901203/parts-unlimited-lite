@@ -104,18 +104,27 @@ jobs:
         run: docker rm -f smoke || true
 
   deploy:
-    name: Деплой на self-hosted runner
+    name: Деплой на self-hosted runner (Windows)
     needs: [publish, smoke]
     # Метки runner'а из лабораторной 4.0. Без него job останется в очереди.
-    runs-on: [self-hosted, linux, x64]
+    # Docker Desktop должен быть запущен и работать в режиме Linux-контейнеров.
+    runs-on: [self-hosted, windows, x64]
     environment: production
     steps:
       - uses: actions/checkout@v4
 
+      - name: Проверить Docker
+        shell: pwsh
+        run: |
+          docker version
+          docker compose version
+
       - name: Войти в GHCR
+        shell: pwsh
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Обновить образ и перезапустить сервис
+        shell: pwsh
         env:
           IMAGE: ghcr.io/${{ needs.publish.outputs.image }}:${{ needs.publish.outputs.version }}
           RELEASE_TAG: ${{ needs.publish.outputs.version }}
@@ -123,20 +132,23 @@ jobs:
         run: |
           docker compose pull app
           docker compose up -d --no-build
-          for i in $(seq 1 20); do
-            if curl -fsS http://localhost:3000/health; then
-              echo "deploy ok"
-              exit 0
-            fi
-            sleep 2
-          done
-          docker compose logs app
-          exit 1
+          $ok = $false
+          foreach ($i in 1..20) {
+            curl.exe -fsS http://localhost:3000/health
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ok) {
+            docker compose logs app
+            exit 1
+          }
 
       # Откат: запустите вручную предыдущий тег. Автоматический откат
       # делается отдельным job'ом, здесь показан минимальный вариант.
       - name: Подсказка про откат
         if: failure()
+        shell: pwsh
         run: |
-          echo "Откат выполняется предыдущим тегом:"
-          echo "IMAGE=ghcr.io/${{ needs.publish.outputs.image }}:<предыдущий-тег> docker compose up -d --no-build"
+          Write-Host "Откат выполняется предыдущим тегом:"
+          Write-Host "задайте IMAGE с нужной версией и повторите docker compose up -d --no-build"
+          Write-Host "список версий: репозиторий → Packages → parts-unlimited-lite → Versions"

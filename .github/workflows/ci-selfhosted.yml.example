@@ -4,6 +4,8 @@
 #
 # Внимание: на публичном репозитории не запускайте self-hosted runner для pull request
 # из форков — чужой код получит доступ к вашей машине. В этом примере PR-триггер убран.
+#
+# Метки windows/x64 задаются при регистрации: --labels self-hosted,windows,x64
 
 name: CI (self-hosted)
 
@@ -18,16 +20,18 @@ permissions:
 jobs:
   build:
     name: Сборка на своём runner
-    runs-on: [self-hosted, linux, x64]
+    runs-on: [self-hosted, windows, x64]
     steps:
       - name: Получить код
         uses: actions/checkout@v4
 
       - name: Показать окружение
+        shell: pwsh
         run: |
+          $PSVersionTable.PSVersion
           node --version
           npm --version
-          uname -a
+          [System.Environment]::OSVersion.VersionString
 
       - name: Установить зависимости
         run: npm ci

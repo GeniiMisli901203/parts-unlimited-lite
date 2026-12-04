@@ -9,38 +9,43 @@ Actions). Заменяет проект Parts Unlimited из Azure DevOps: те 
 
 ## Быстрый старт
 
-```bash
-npm ci          # зависимостей нет, создаст node_modules/.package-lock.json
+Windows (PowerShell), из корня репозитория:
+
+```powershell
+npm ci          # зависимостей нет, создаст node_modules\.package-lock.json
 npm test        # 16 тестов на встроенном node:test
 npm start       # http://localhost:3000
 ```
 
-Проверка вручную:
+Проверка вручную (именно `curl.exe`: в PowerShell `curl` — это псевдоним
+`Invoke-WebRequest`):
 
-```bash
-curl http://localhost:3000/health
-curl "http://localhost:3000/api/products?category=brakes"
-curl "http://localhost:3000/api/products?maxPrice=abc"   # нечисловая цена игнорируется
+```powershell
+curl.exe http://localhost:3000/health
+curl.exe "http://localhost:3000/api/products?category=brakes"
+curl.exe "http://localhost:3000/api/products?maxPrice=abc"   # нечисловая цена игнорируется
 ```
 
 Сборка артефакта (то, что публикуется из CI):
 
-```bash
-npm run build   # создаёт dist/
+```powershell
+npm run build   # создаёт dist\
 ```
 
 ## Docker
 
-```bash
+Нужен Docker Desktop в режиме Linux-контейнеров.
+
+```powershell
 docker compose up --build -d
-curl http://localhost:3000/health
+curl.exe http://localhost:3000/health
 docker compose logs -f app
 docker compose down
 ```
 
 Образ по умолчанию — `${IMAGE}` из `.env` (см. `.env.example`), локально можно собрать свой:
 
-```bash
+```powershell
 docker build -t parts-unlimited-lite:local .
 docker run --rm -p 3000:3000 parts-unlimited-lite:local
 ```
@@ -55,7 +60,7 @@ test/              тесты (node:test)
 scripts/build.js   «сборка» в dist/
 Dockerfile         образ node:24-alpine
 docker-compose.yml локальный запуск и деплой
-runner/            установка self-hosted runner (лаба 4.0)
+runner/            установка self-hosted runner: setup-runner.ps1 (Windows), setup-runner.sh (Linux)
 .github/workflows/ ci.yml, release.yml, ci-selfhosted.yml.example
 ```
 
@@ -69,7 +74,7 @@ runner/            установка self-hosted runner (лаба 4.0)
 
 Релиз:
 
-```bash
+```powershell
 git tag v1.0.0
 git push origin v1.0.0
 ```
